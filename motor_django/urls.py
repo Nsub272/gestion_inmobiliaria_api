@@ -22,6 +22,7 @@ urlpatterns = [
     path('', views_web.inicio, name='inicio'),
     path('propiedades/', views_web.catalogo, name='catalogo'),
     path('propiedades/<int:pk>/', views_web.detalle_propiedad, name='detalle_propiedad'),
+    path('gestion/', include('gestion_inmobiliaria_app.urls_crud')),   # <- NUEVA
     path('admin/', admin.site.urls),
     path('gestion_inmobiliaria_app/', include('gestion_inmobiliaria_app.urls')),
 ]

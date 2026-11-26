@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block titulo_pagina %}Panel de gestión{% endblock %} · CasaNova</title>
+    <style>
+        :root {
+            --bosque: #16342B; --musgo: #5F7F6B; --niebla: #EDF1EE; --papel: #FBFCFA;
+            --roca: #28323A; --copihue: #B3304D; --linea: #D5DDD8; --suave: #5A6770;
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, "Segoe UI", sans-serif; color: var(--roca); background: var(--niebla); line-height: 1.55; }
+        a { color: var(--copihue); }
+        :focus-visible { outline: 3px solid var(--copihue); outline-offset: 2px; }
+
+        .barra { background: var(--bosque); color: #fff; padding: .8rem 1.5rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+        .barra a { color: #fff; text-decoration: none; }
+        .barra .marca { font-weight: 700; font-size: 1.15rem; }
+        .barra .enlaces { display: flex; gap: 1.2rem; font-size: .95rem; }
+        .barra .enlaces a:hover { text-decoration: underline; }
+
+        .estructura { display: grid; grid-template-columns: 230px 1fr; min-height: calc(100vh - 56px); }
+        .menu { background: var(--papel); border-right: 1px solid var(--linea); padding: 1.2rem .8rem; }
+        .menu h2 { font-size: .8rem; color: var(--suave); margin: 0 .6rem .5rem; font-weight: 600; }
+        .menu a { display: block; padding: .5rem .8rem; border-radius: 8px; color: var(--roca); text-decoration: none; font-weight: 500; }
+        .menu a:hover { background: var(--niebla); }
+        .menu a.activo { background: var(--bosque); color: #fff; }
+        .contenido { padding: 1.8rem 2rem; max-width: 1000px; width: 100%; }
+        h1 { margin: 0 0 1rem; color: var(--bosque); font-size: 1.7rem; }
+
+        .boton { display: inline-block; padding: .55rem 1.1rem; border-radius: 999px; background: var(--copihue); color: #fff; text-decoration: none; font: inherit; font-weight: 600; border: 0; cursor: pointer; }
+        .boton:hover { background: #8F2239; }
+        .boton.claro { background: transparent; color: var(--bosque); border: 1.5px solid var(--bosque); }
+        .boton.claro:hover { background: var(--bosque); color: #fff; }
+        .boton.peligro { background: #8F2239; }
+        .boton.chico { padding: .25rem .8rem; font-size: .88rem; }
+        .acciones { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: 1.2rem; }
+
+        .mensajes { list-style: none; padding: 0; margin: 0 0 1rem; }
+        .mensajes li { padding: .7rem 1rem; border-radius: 8px; margin-bottom: .5rem; background: #DDEBE2; border: 1px solid var(--musgo); }
+        .mensajes li.error { background: #F6DDE3; border-color: var(--copihue); }
+
+        .tarjeta { background: var(--papel); border: 1px solid var(--linea); border-radius: 10px; padding: 1.2rem; }
+        table { width: 100%; border-collapse: collapse; background: var(--papel); border: 1px solid var(--linea); border-radius: 10px; overflow: hidden; }
+        th, td { text-align: left; padding: .65rem .8rem; border-bottom: 1px solid var(--linea); font-size: .95rem; }
+        th { background: var(--bosque); color: #fff; font-weight: 600; }
+        tr:last-child td { border-bottom: 0; }
+        .tabla { overflow-x: auto; }
+        .vacio { padding: 2rem; text-align: center; color: var(--suave); background: var(--papel); border: 1px dashed var(--linea); border-radius: 10px; }
+        .paginas { display: flex; gap: .8rem; align-items: center; justify-content: center; margin-top: 1.2rem; }
+
+        dl { display: grid; grid-template-columns: 200px 1fr; gap: .5rem 1rem; margin: 0; }
+        dt { font-weight: 600; color: var(--bosque); }
+        dd { margin: 0; }
+
+        .fila { margin-bottom: 1rem; }
+        .fila label { display: block; font-weight: 600; margin-bottom: .25rem; color: var(--bosque); }
+        .campo { width: 100%; padding: .6rem .7rem; border: 1px solid var(--linea); border-radius: 8px; font: inherit; background: #fff; color: var(--roca); }
+        .campo:focus { border-color: var(--bosque); }
+        .fila.check label { display: inline; margin-left: .4rem; }
+        .casilla { width: 1.1rem; height: 1.1rem; vertical-align: middle; accent-color: var(--bosque); }
+        .error { color: var(--copihue); margin: .25rem 0 0; font-size: .9rem; }
+        .requerido { color: var(--copihue); }
+
+        .rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 1rem; }
+        .rejilla a { text-decoration: none; color: var(--roca); }
+        .rejilla a:hover .tarjeta { border-color: var(--bosque); }
+        .rejilla strong { display: block; font-size: 2rem; color: var(--copihue); line-height: 1.1; }
+
+        @media (max-width: 800px) {
+            .estructura { grid-template-columns: 1fr; }
+            .menu { border-right: 0; border-bottom: 1px solid var(--linea); }
+            .contenido { padding: 1.2rem; }
+            dl { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <header class="barra">
+        <a class="marca" href="{% url 'crud:panel' %}">CasaNova · Panel de gestión</a>
+        <nav class="enlaces" aria-label="Principal">
+            <a href="{% url 'crud:panel' %}">Panel</a>
+            <a href="{% url 'inicio' %}">Sitio público</a>
+        </nav>
+    </header>
+    <div class="estructura">
+        <nav class="menu" aria-label="Entidades">
+            <h2>Entidades</h2>
+            {% for c, plural, url in menu %}
+            <a href="{{ url }}" {% if c == clave %}class="activo" aria-current="page"{% endif %}>{{ plural }}</a>
+            {% endfor %}
+        </nav>
+        <main class="contenido">
+            {% if messages %}
+            <ul class="mensajes" role="status">
+                {% for mensaje in messages %}<li class="{{ mensaje.tags }}">{{ mensaje }}</li>{% endfor %}
+            </ul>
+            {% endif %}
+            {% block contenido %}{% endblock %}
+        </main>
+    </div>
+</body>
+</html>

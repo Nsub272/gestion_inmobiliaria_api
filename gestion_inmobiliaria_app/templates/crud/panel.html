@@ -1,0 +1,15 @@
+{% extends "crud/base_crud.html" %}
+
+{% block titulo_pagina %}Panel{% endblock %}
+
+{% block contenido %}
+<h1>Panel de gestión</h1>
+<p style="color: var(--suave); margin-top: 0;">Selecciona una entidad para consultar, crear, modificar o eliminar registros.</p>
+<div class="rejilla">
+    {% for plural, total, url in tarjetas %}
+    <a href="{{ url }}">
+        <div class="tarjeta"><strong>{{ total }}</strong>{{ plural }}</div>
+    </a>
+    {% endfor %}
+</div>
+{% endblock %}

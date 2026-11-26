@@ -1,0 +1,17 @@
+{% extends "crud/base_crud.html" %}
+
+{% block titulo_pagina %}Eliminar{% endblock %}
+
+{% block contenido %}
+<h1>Eliminar {{ titulo|lower }}</h1>
+<div class="tarjeta">
+    <p>¿Confirmas que quieres eliminar <strong>{{ object }}</strong>? Esta acción no se puede deshacer.</p>
+    <form method="post">
+        {% csrf_token %}
+        <div class="acciones">
+            <button class="boton peligro" type="submit">Sí, eliminar</button>
+            <a class="boton claro" href="{{ url_cancelar }}">Cancelar</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
