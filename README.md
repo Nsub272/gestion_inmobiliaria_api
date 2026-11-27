@@ -36,13 +36,21 @@ Proyecto de la **Evaluación N.° 2 - Programación Backend** (modalidad individ
 ├── README.md
 ├── motor_django/                  # Configuración del proyecto
 │   ├── settings.py
-│   └── urls.py                    # Rutas raíz: admin e include de la API
+│   └── urls.py                    # Sitio público, panel de gestión, admin e include de la API
 └── gestion_inmobiliaria_app/      # Aplicación principal
     ├── models.py                  # Modelo de datos (8 modelos)
     ├── serializers.py             # Serializadores y validaciones
-    ├── views.py                   # ModelViewSet por recurso
-    ├── urls.py                    # Rutas mediante DefaultRouter
+    ├── views.py                   # ModelViewSet por recurso (API REST)
+    ├── views_web.py               # Vistas del sitio público (inicio, catálogo, detalle)
+    ├── views_crud.py              # CRUD web con vistas basadas en clases (CBV)
+    ├── forms.py                   # ModelForm con widgets personalizados
+    ├── validators.py              # Validador de RUT compartido por formularios y API
+    ├── urls.py                    # Rutas de la API mediante DefaultRouter
+    ├── urls_crud.py               # Rutas del CRUD web (namespace «crud»)
     ├── admin.py
+    ├── templates/                 # Sitio público (base, inicio, catalogo, detalle, ficha, 404)
+    │   └── crud/                  # Panel de gestión (base_crud, panel, lista, detalle, formulario, confirmar_eliminar)
+    ├── fixtures/                  # Datos iniciales en JSON (regiones y tipos de propiedad)
     └── migrations/                # Migraciones de la base de datos
 ```
 
@@ -149,11 +157,14 @@ python -c "from django.core.management.utils import get_random_secret_key; print
 
 ```bash
 python manage.py migrate
+python manage.py loaddata regiones tipos_propiedad    # datos iniciales
 python manage.py createsuperuser    # opcional, para el panel /admin/
 python manage.py runserver --insecure
 ```
 
 `--insecure` permite que `runserver` sirva los archivos estáticos (panel `/admin/` e interfaz navegable de la API) cuando `DEBUG=False`. Es solo para uso local.
+
+El comando `loaddata` carga desde `gestion_inmobiliaria_app/fixtures/` las 16 regiones de Chile y 5 tipos de propiedad. Es seguro ejecutarlo más de una vez: no duplica registros.
 
 Las migraciones del modelo ya están incluidas en `gestion_inmobiliaria_app/migrations/`. Si se modifica `models.py`:
 
@@ -164,26 +175,77 @@ python manage.py migrate
 
 | Sección | URL |
 |---|---|
+| Sitio público (bienvenida) | `http://127.0.0.1:8000/` |
+| Panel de gestión (CRUD web) | `http://127.0.0.1:8000/gestion/` |
 | API (raíz del router) | `http://127.0.0.1:8000/gestion_inmobiliaria_app/` |
 | Panel de administración | `http://127.0.0.1:8000/admin/` |
 
 ---
 
-## 8. Manejo de errores
+## 8. Sitio público y manejo de errores
 
-Todas las operaciones se realizan mediante los endpoints generados por los `ModelViewSet`; el proyecto no incluye interfaces HTML propias. Las respuestas de error son JSON:
+El núcleo del proyecto es la API REST: todas las operaciones CRUD están disponibles mediante los endpoints generados por los `ModelViewSet`. Como complemento, se incluye un sitio web de solo lectura que **no expone datos internos del backend**:
+
+| Página | Ruta | Contenido |
+|---|---|---|
+| Inicio | `/` | Portada con buscador, propiedades recién publicadas, servicios y contacto |
+| Catálogo | `/propiedades/` | Listado con filtros (tipo, comuna, dormitorios) y paginación |
+| Detalle | `/propiedades/<id>/` | Características, precio y botón de consulta |
+
+- Solo se muestran propiedades **habilitadas y en estado `DISPONIBLE`**.
+- Del inmueble se publica únicamente la comuna y la región: nunca la dirección exacta ni los datos del propietario.
+- Los precios se muestran en formato chileno (`$120.000.000` o `UF 3.500,50`).
+- Las plantillas están en `gestion_inmobiliaria_app/templates/` y extienden `base.html`.
+
+### Errores
 
 | Código | Situación |
 |---|---|
-| `400` | Datos inválidos o duplicados (RUT incorrecto, precio negativo, fechas incoherentes) |
-| `404` | El registro solicitado no existe |
+| `400` | Datos inválidos o duplicados en la API (RUT incorrecto, precio negativo, fechas incoherentes) |
+| `404` | Recurso inexistente: la API responde en JSON y el sitio muestra la página personalizada `404.html` |
 | `409` | No se puede eliminar un registro con datos asociados (`PROTECT`) |
 
-El proyecto se entrega con `DEBUG=False` para no exponer información interna del servidor.
+El proyecto se entrega con `DEBUG=False`, de modo que ninguna página de error muestra rutas ni información interna del servidor. Con `DEBUG=True` Django mostraría su pantalla técnica de depuración.
 
 ---
 
-## 9. Arquitectura de la API
+## 9. CRUD web con vistas basadas en clases (Evaluación 3)
+
+Complementa a la API REST con un panel de gestión construido con las herramientas nativas de Django. **Las 8 entidades** del modelo tienen sus 5 vistas, sin omisiones ni justificaciones pendientes:
+
+| Entidad | Listado | Detalle | Crear | Editar | Eliminar |
+|---|---|---|---|---|---|
+| Regiones | `/gestion/regiones/` | `/gestion/regiones/<id>/` | `/gestion/regiones/nuevo/` | `/gestion/regiones/<id>/editar/` | `/gestion/regiones/<id>/eliminar/` |
+| Comunas | `/gestion/comunas/` | ... | ... | ... | ... |
+| Tipos de propiedad | `/gestion/tipos-propiedad/` | ... | ... | ... | ... |
+| Propietarios | `/gestion/propietarios/` | ... | ... | ... | ... |
+| Clientes | `/gestion/clientes/` | ... | ... | ... | ... |
+| Agentes | `/gestion/agentes/` | ... | ... | ... | ... |
+| Propiedades | `/gestion/propiedades/` | ... | ... | ... | ... |
+| Contratos | `/gestion/contratos/` | ... | ... | ... | ... |
+
+Todas siguen el mismo patrón de rutas. El punto de entrada es `/gestion/`, que muestra un panel con el total de registros de cada entidad.
+
+**Cómo está organizado**
+
+- **`views_crud.py`**: cinco clases base (`ListaBase`, `DetalleBase`, `CrearBase`, `EditarBase`, `EliminarBase`) que heredan de `ListView`, `DetailView`, `CreateView`, `UpdateView` y `DeleteView`. Cada entidad define sus cinco clases indicando solo el modelo, el formulario y las columnas del listado.
+- **`forms.py`**: un `ModelForm` por entidad, con los campos expuestos de forma explícita y widgets personalizados: `TextInput`, `NumberInput`, `EmailInput`, `DateInput`, `Select`, `Textarea` y `CheckboxInput`, con atributos HTML como `class`, `placeholder`, `rows`, `min` y `step`. Los formularios no se definen en `views.py`.
+- **`urls_crud.py`**: registra las 40 rutas con el namespace `crud` (por ejemplo `crud:region_lista`).
+- **Plantillas** (`templates/crud/`): `lista.html`, `detalle.html`, `formulario.html` y `confirmar_eliminar.html` se reutilizan para todas las entidades.
+
+**Comportamiento**
+
+- La eliminación siempre pide **confirmación previa**.
+- Si un registro tiene datos asociados (por ejemplo una región con comunas), no se elimina y se muestra un mensaje de error.
+- Los formularios validan el RUT (módulo 11), los montos y precios positivos y la coherencia de fechas en contratos. El validador del RUT está en `validators.py` y lo usan tanto los formularios como la API.
+- El menú lateral y los botones permiten navegar entre todas las pantallas. Desde el sitio público se accede al panel con el enlace «Panel de gestión».
+- La **vista pública de bienvenida** es la página de inicio (`/`).
+
+> **Nota de seguridad:** el panel no exige autenticación, porque la evaluación no lo solicita. En un sitio real habría que protegerlo con inicio de sesión y permisos.
+
+---
+
+## 10. Arquitectura de la API
 
 | Componente | Archivo | Función |
 |---|---|---|
@@ -191,11 +253,14 @@ El proyecto se entrega con `DEBUG=False` para no exponer información interna de
 | Serializadores | `serializers.py` | `ModelSerializer`: convierten modelos a JSON y validan los datos |
 | ViewSets | `views.py` | `ModelViewSet`: implementan el CRUD completo de cada modelo |
 | Rutas | `urls.py` | `DefaultRouter`: genera los endpoints de cada ViewSet |
-| Rutas raíz | `motor_django/urls.py` | Admin e `include()` de la API |
+| Formularios | `forms.py` | `ModelForm` con campos explícitos y widgets personalizados |
+| Vistas CBV | `views_crud.py` | `ListView`, `DetailView`, `CreateView`, `UpdateView` y `DeleteView` de cada entidad |
+| Rutas del CRUD web | `urls_crud.py` | Registra las 40 rutas del panel de gestión |
+| Rutas raíz | `motor_django/urls.py` | Sitio público, panel, admin e `include()` de la API |
 
 ---
 
-## 10. Modelo de datos
+## 11. Modelo de datos
 
 ```
 Region 1 ── N Comuna 1 ── N Propiedad N ── 1 TipoPropiedad
@@ -216,7 +281,7 @@ Todos los modelos incluyen `habilitado`, `created_at` y `updated_at`. Las claves
 
 ---
 
-## 11. Endpoints
+## 12. Endpoints
 
 Todos los recursos cuelgan de `/gestion_inmobiliaria_app/`:
 
@@ -271,7 +336,7 @@ curl -X DELETE http://127.0.0.1:8000/gestion_inmobiliaria_app/regiones/1/
 
 ---
 
-## 12. Solución de problemas
+## 13. Solución de problemas
 
 | Problema | Solución |
 |---|---|
