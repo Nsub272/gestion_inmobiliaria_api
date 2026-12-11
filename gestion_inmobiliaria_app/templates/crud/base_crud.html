@@ -17,8 +17,12 @@
         .barra { background: var(--bosque); color: #fff; padding: .8rem 1.5rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
         .barra a { color: #fff; text-decoration: none; }
         .barra .marca { font-weight: 700; font-size: 1.15rem; }
-        .barra .enlaces { display: flex; gap: 1.2rem; font-size: .95rem; }
+        .barra .enlaces { display: flex; align-items: center; gap: 1.2rem; font-size: .95rem; flex-wrap: wrap; }
         .barra .enlaces a:hover { text-decoration: underline; }
+        .barra .enlaces form { margin: 0; }
+        .barra .usuario { color: #CFDCD4; }
+        .barra .boton.claro { color: #fff; border-color: #fff; }
+        .barra .boton.claro:hover { background: #fff; color: var(--bosque); }
 
         .estructura { display: grid; grid-template-columns: 230px 1fr; min-height: calc(100vh - 56px); }
         .menu { background: var(--papel); border-right: 1px solid var(--linea); padding: 1.2rem .8rem; }
@@ -82,6 +86,13 @@
         <nav class="enlaces" aria-label="Principal">
             <a href="{% url 'crud:panel' %}">Panel</a>
             <a href="{% url 'inicio' %}">Sitio público</a>
+            {% if user.is_authenticated %}
+            <span class="usuario">{{ user.get_username }}</span>
+            <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="boton claro chico">Cerrar sesión</button>
+            </form>
+            {% endif %}
         </nav>
     </header>
     <div class="estructura">
