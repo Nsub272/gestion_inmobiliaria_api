@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block titulo %}Ingresar · CasaNova Inmobiliaria{% endblock %}
+{% block descripcion %}Acceso al panel de gestión de CasaNova Inmobiliaria.{% endblock %}
+
+{% block contenido %}
+<style>
+    .acceso { padding: 4rem 0; background: var(--niebla); }
+    .acceso .tarjeta { max-width: 420px; margin: 0 auto; background: #fff; border: 1px solid var(--linea); border-radius: 10px; padding: 2rem 1.8rem; }
+    .acceso h1 { font-size: 1.9rem; margin-bottom: .4rem; }
+    .acceso .bajada { color: var(--suave); margin: 0 0 1.4rem; }
+    .acceso .campo { margin-bottom: 1rem; }
+    .acceso label { display: block; font-size: .85rem; font-weight: 600; color: var(--bosque); margin-bottom: .25rem; }
+    .acceso input[type="text"], .acceso input[type="password"] { width: 100%; padding: .65rem .75rem; border: 1px solid var(--linea); border-radius: 8px; background: #fff; font: inherit; color: var(--roca); }
+    .acceso .boton { width: 100%; text-align: center; margin-top: .4rem; }
+    .acceso .error { background: #FBEAEE; border: 1px solid var(--copihue); color: #7A2438; border-radius: 8px; padding: .7rem .9rem; margin-bottom: 1rem; font-size: .95rem; }
+    .acceso .volver { text-align: center; margin: 1.2rem 0 0; font-size: .92rem; }
+</style>
+
+<section class="acceso">
+    <div class="contenedor">
+        <div class="tarjeta">
+            <h1>Ingresar</h1>
+            <p class="bajada">Accede al panel de gestión con tu usuario.</p>
+
+            {% if form.errors %}
+                <div class="error" role="alert">
+                    {% if form.non_field_errors %}
+                        {% for error in form.non_field_errors %}{{ error }}{% endfor %}
+                    {% else %}
+                        Revisa los datos ingresados.
+                    {% endif %}
+                </div>
+            {% endif %}
+
+            {% if user.is_authenticated %}
+                <div class="error" role="alert">
+                    Has iniciado sesión como <strong>{{ user.get_username }}</strong>, pero esa cuenta
+                    no tiene permiso para ver esta página. Ingresa con otra cuenta.
+                </div>
+            {% endif %}
+
+            <form method="post" action="{% url 'login' %}">
+                {% csrf_token %}
+                <div class="campo">
+                    <label for="{{ form.username.id_for_label }}">Usuario</label>
+                    {{ form.username }}
+                </div>
+                <div class="campo">
+                    <label for="{{ form.password.id_for_label }}">Contraseña</label>
+                    {{ form.password }}
+                </div>
+                <input type="hidden" name="next" value="{{ next }}">
+                <button type="submit" class="boton">Ingresar</button>
+            </form>
+
+            <p class="volver"><a href="{% url 'inicio' %}">Volver al inicio</a></p>
+        </div>
+    </div>
+</section>
+{% endblock %}

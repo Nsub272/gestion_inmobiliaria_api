@@ -1,17 +1,36 @@
 from django.db.models import ProtectedError
 from rest_framework import filters, status, viewsets
+from rest_framework.authentication import SessionAuthentication
+from rest_framework.permissions import DjangoModelPermissions
 from rest_framework.response import Response
 
 from . import models, serializers
 
 
+class PermisosPorModelo(DjangoModelPermissions):
+    """DjangoModelPermissions que además exige 'view_' para leer.
+
+    Por defecto DRF solo comprueba permisos de modelo en POST, PUT, PATCH
+    y DELETE; con este mapa, GET y HEAD también requieren el permiso
+    'view_<modelo>'. Un usuario sin sesión o sin el permiso recibe 403.
+    """
+
+    perms_map = {
+        **DjangoModelPermissions.perms_map,
+        "GET": ["%(app_label)s.view_%(model_name)s"],
+        "HEAD": ["%(app_label)s.view_%(model_name)s"],
+    }
+
+
 class BaseViewSet(viewsets.ModelViewSet):
-    """ModelViewSet con búsqueda, ordenamiento y borrado seguro.
+    """ModelViewSet con autenticación, permisos, búsqueda, ordenamiento y borrado seguro.
 
     Un ModelViewSet entrega list, retrieve, create, update, partial_update
     y destroy, es decir GET, POST, PUT, PATCH y DELETE.
     """
 
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [PermisosPorModelo]
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
 
     def destroy(self, request, *args, **kwargs):

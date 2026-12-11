@@ -1,4 +1,5 @@
 from django.contrib import messages
+from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
 from django.contrib.messages.views import SuccessMessageMixin
 from django.db.models import ProtectedError
 from django.shortcuts import redirect
@@ -41,7 +42,34 @@ def formatear(objeto, nombre):
     return valor
 
 
+def entidades_permitidas(usuario):
+    """Entidades cuyo listado puede ver el usuario (permiso 'view_<modelo>')."""
+    return [
+        (clave, plural, modelo)
+        for clave, plural, modelo in ENTIDADES
+        if usuario.has_perm(f"{modelo._meta.app_label}.view_{modelo._meta.model_name}")
+    ]
+
+
 # ------------------------------------------------------------ Clases base
+
+class ProtegidoMixin(LoginRequiredMixin, PermissionRequiredMixin):
+    """Exige sesión iniciada y el permiso de Django que corresponde a la acción.
+
+    - Sin sesión: redirige al login (settings.LOGIN_URL).
+    - Con sesión pero sin el permiso: responde 403 (PermissionDenied).
+
+    El permiso se arma como '<app>.<accion>_<modelo>', por ejemplo
+    'gestion_inmobiliaria_app.change_propiedad'. Cada clase base define
+    su 'accion': view, add, change o delete.
+    """
+
+    accion = "view"
+
+    def get_permission_required(self):
+        meta = self.model._meta
+        return [f"{meta.app_label}.{self.accion}_{meta.model_name}"]
+
 
 class CrudMixin:
     """Datos comunes a todas las pantallas: menú de navegación y nombres de la entidad."""
@@ -58,24 +86,31 @@ class CrudMixin:
             titulo_plural=self.titulo_plural,
             url_lista=reverse(f"crud:{self.clave}_lista"),
             url_crear=reverse(f"crud:{self.clave}_crear"),
-            menu=[(c, p, reverse(f"crud:{c}_lista")) for c, p, _ in ENTIDADES],
+            menu=[
+                (c, p, reverse(f"crud:{c}_lista"))
+                for c, p, _ in entidades_permitidas(self.request.user)
+            ],
         )
         return contexto
 
 
-class PanelView(TemplateView):
+class PanelView(LoginRequiredMixin, TemplateView):
+    """Panel de inicio: basta con tener sesión; solo muestra lo que el usuario puede ver."""
+
     template_name = "crud/panel.html"
 
     def get_context_data(self, **kwargs):
         contexto = super().get_context_data(**kwargs)
-        contexto["menu"] = [(c, p, reverse(f"crud:{c}_lista")) for c, p, _ in ENTIDADES]
+        permitidas = entidades_permitidas(self.request.user)
+        contexto["menu"] = [(c, p, reverse(f"crud:{c}_lista")) for c, p, _ in permitidas]
         contexto["tarjetas"] = [
-            (p, modelo.objects.count(), reverse(f"crud:{c}_lista")) for c, p, modelo in ENTIDADES
+            (p, modelo.objects.count(), reverse(f"crud:{c}_lista")) for c, p, modelo in permitidas
         ]
         return contexto
 
 
-class ListaBase(CrudMixin, ListView):
+class ListaBase(ProtegidoMixin, CrudMixin, ListView):
+    accion = "view"
     template_name = "crud/lista.html"
     paginate_by = 10
     columnas = []
@@ -99,7 +134,8 @@ class ListaBase(CrudMixin, ListView):
         return contexto
 
 
-class DetalleBase(CrudMixin, DetailView):
+class DetalleBase(ProtegidoMixin, CrudMixin, DetailView):
+    accion = "view"
     template_name = "crud/detalle.html"
 
     def get_context_data(self, **kwargs):
@@ -113,7 +149,8 @@ class DetalleBase(CrudMixin, DetailView):
         return contexto
 
 
-class CrearBase(CrudMixin, SuccessMessageMixin, CreateView):
+class CrearBase(ProtegidoMixin, CrudMixin, SuccessMessageMixin, CreateView):
+    accion = "add"
     template_name = "crud/formulario.html"
     success_message = "Registro creado correctamente."
 
@@ -127,7 +164,8 @@ class CrearBase(CrudMixin, SuccessMessageMixin, CreateView):
         return contexto
 
 
-class EditarBase(CrudMixin, SuccessMessageMixin, UpdateView):
+class EditarBase(ProtegidoMixin, CrudMixin, SuccessMessageMixin, UpdateView):
+    accion = "change"
     template_name = "crud/formulario.html"
     success_message = "Registro actualizado correctamente."
 
@@ -141,7 +179,8 @@ class EditarBase(CrudMixin, SuccessMessageMixin, UpdateView):
         return contexto
 
 
-class EliminarBase(CrudMixin, DeleteView):
+class EliminarBase(ProtegidoMixin, CrudMixin, DeleteView):
+    accion = "delete"
     template_name = "crud/confirmar_eliminar.html"
 
     def get_success_url(self):
